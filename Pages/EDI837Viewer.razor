@@ -1,0 +1,263 @@
+﻿@page "/EDI837Viewer"
+@using Microsoft.AspNetCore.Components.Forms
+@inject IJSRuntime JSRuntime
+@using Parsonious.Models.EDI837
+@using Parsonious.Services
+
+<PageTitle>837 EDI File Viewer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge">
+    <MudText Typo="Typo.h3" Class="mb-4">837 EDI File Viewer</MudText>
+    <MudText Typo="Typo.body1" Class="mb-4">Upload an 837 EDI file or paste its contents to view in human-readable format</MudText>
+
+    <MudGrid>
+        <MudItem xs="12">
+            <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-6">
+                <MudTabPanel Text="Upload File">
+                    <MudButton HtmlTag="label" for="fileInput" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload">
+                        Upload EDI File
+                    </MudButton>
+                    <InputFile id="fileInput" OnChange="@LoadFile" style="display:none" />
+                    @if (!string.IsNullOrEmpty(fileName))
+                    {
+                        <MudText Class="ml-3">Selected: @fileName</MudText>
+                    }
+                </MudTabPanel>
+                <MudTabPanel Text="Paste Content">
+                    <MudTextField @bind-Value="ediContent" Label="EDI Content" Variant="Variant.Outlined" Lines="10" />
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@ParseEdiContent" Class="mt-4">Parse Content</MudButton>
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+
+        @if (isLoading)
+        {
+            <MudItem xs="12" Class="d-flex justify-center mt-4">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </MudItem>
+        }
+        else if (parsedDocument != null)
+        {
+            <MudItem xs="12" Class="mt-4">
+                @if (!parsedDocument.IsValid)
+                {
+                    <MudAlert Severity="Severity.Error">@parsedDocument.ErrorMessage</MudAlert>
+                }
+                else
+                {
+                    <MudCard>
+                        <MudCardHeader>
+                            <MudText Typo="Typo.h5">EDI 837 Document</MudText>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudExpansionPanels>
+                                <MudExpansionPanel Text="Header Information" IsInitiallyExpanded="true">
+                                    <MudGrid>
+                                        <MudItem xs="12" md="4">
+                                            <MudCard Outlined="true">
+                                                <MudCardHeader>
+                                                    <MudText Typo="Typo.h6">Interchange Header (ISA)</MudText>
+                                                </MudCardHeader>
+                                                <MudCardContent>
+                                                    <MudText><b>Sender ID:</b> @parsedDocument.InterchangeHeader.SenderId</MudText>
+                                                    <MudText><b>Receiver ID:</b> @parsedDocument.InterchangeHeader.ReceiverId</MudText>
+                                                    <MudText><b>Date:</b> @parsedDocument.InterchangeHeader.Date</MudText>
+                                                    <MudText><b>Control Number:</b> @parsedDocument.InterchangeHeader.ControlNumber</MudText>
+                                                </MudCardContent>
+                                            </MudCard>
+                                        </MudItem>
+
+                                        <MudItem xs="12" md="4">
+                                            <MudCard Outlined="true">
+                                                <MudCardHeader>
+                                                    <MudText Typo="Typo.h6">Functional Group (GS)</MudText>
+                                                </MudCardHeader>
+                                                <MudCardContent>
+                                                    <MudText><b>Application Sender:</b> @parsedDocument.FunctionalGroupHeader.ApplicationSenderId</MudText>
+                                                    <MudText><b>Application Receiver:</b> @parsedDocument.FunctionalGroupHeader.ApplicationReceiverId</MudText>
+                                                    <MudText><b>Date:</b> @parsedDocument.FunctionalGroupHeader.Date</MudText>
+                                                    <MudText><b>Control Number:</b> @parsedDocument.FunctionalGroupHeader.GroupControlNumber</MudText>
+                                                </MudCardContent>
+                                            </MudCard>
+                                        </MudItem>
+
+                                        <MudItem xs="12" md="4">
+                                            <MudCard Outlined="true">
+                                                <MudCardHeader>
+                                                    <MudText Typo="Typo.h6">Transaction Set (ST)</MudText>
+                                                </MudCardHeader>
+                                                <MudCardContent>
+                                                    <MudText><b>Transaction Set ID:</b> @parsedDocument.TransactionSetHeader.TransactionSetId</MudText>
+                                                    <MudText><b>Control Number:</b> @parsedDocument.TransactionSetHeader.ControlNumber</MudText>
+                                                </MudCardContent>
+                                            </MudCard>
+                                        </MudItem>
+                                    </MudGrid>
+                                </MudExpansionPanel>
+
+                                <MudExpansionPanel Text="@ClaimsTitle" IsInitiallyExpanded="true">
+                                    @if ((parsedDocument?.Claims?.Count ?? 0) == 0)
+                                    {
+                                        <MudText>No claims found in the document.</MudText>
+                                    }
+                                    else
+                                    {
+                                        <MudTable Items="parsedDocument.Claims" Hover="true" Breakpoint="Breakpoint.Sm" LoadingProgressColor="Color.Info">
+                                            <HeaderContent>
+                                                <MudTh>Patient Control #</MudTh>
+                                                <MudTh>Charge Amount</MudTh>
+                                                <MudTh>Patient Name</MudTh>
+                                                <MudTh>Provider Name</MudTh>
+                                                <MudTh></MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate>
+                                                <MudTd DataLabel="Control #">@context.PatientControlNumber</MudTd>
+                                                <MudTd DataLabel="Amount">@context.TotalClaimChargeAmount</MudTd>
+                                                <MudTd DataLabel="Patient">@context.PatientName</MudTd>
+                                                <MudTd DataLabel="Provider">@context.BillingProviderName</MudTd>
+                                                <MudTd>
+                                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => ShowClaimDetails(context))">
+                                                        Details
+                                                    </MudButton>
+                                                </MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                    }
+                                </MudExpansionPanel>
+
+                                <MudExpansionPanel Text="@RawSegmentsTitle">
+                                    <MudTable Items="parsedDocument.Segments" Hover="true" Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Segment ID</MudTh>
+                                            <MudTh>Elements</MudTh>
+                                            <MudTh>Raw Value</MudTh>
+                                        </HeaderContent>
+                                        <RowTemplate>
+                                            <MudTd DataLabel="ID">@context.Id</MudTd>
+                                            <MudTd DataLabel="Elements">@string.Join(", ", context.Elements)</MudTd>
+                                            <MudTd DataLabel="Raw">@context.RawValue</MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+                                </MudExpansionPanel>
+                            </MudExpansionPanels>
+                        </MudCardContent>
+                    </MudCard>
+                }
+            </MudItem>
+        }
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private bool isLoading = false;
+    private string ediContent = "";
+    private EDI837Objects.EDI837Document parsedDocument;
+    private EDI837Parser parser = new EDI837Parser();
+
+    private string ClaimsTitle => parsedDocument == null ? "Claims (0)" : $"Claims ({parsedDocument.Claims.Count})";
+    private string RawSegmentsTitle => parsedDocument == null ? "Raw Segments (0)" : $"Raw Segments ({parsedDocument.Segments.Count})";
+
+    private string fileName = "";
+
+    private async Task LoadFile(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            isLoading = true;
+            StateHasChanged();
+
+            var file = e.File;
+            if (file == null)
+                return;
+
+            fileName = file.Name;
+
+            // Set a reasonable maximum file size
+            const long maxSize = 10 * 1024 * 1024; // 10MB
+        
+            if (file.Size > maxSize)
+            {
+                parsedDocument = new EDI837Objects.EDI837Document
+                {
+                    IsValid = false,
+                    ErrorMessage = $"File too large: {file.Size / 1024 / 1024}MB (max 10MB)"
+                };
+                return;
+            }
+
+            // For large files, just load the content but don't parse automatically
+            using var streamReader = new StreamReader(file.OpenReadStream(maxAllowedSize: maxSize));
+            ediContent = await streamReader.ReadToEndAsync();
+        
+            // Only auto-parse smaller files
+            if (ediContent.Length < 50000)
+            {
+                await ParseEdiContent();
+            }
+            else
+            {
+                // Clear any previous document
+                parsedDocument = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            parsedDocument = new EDI837Objects.EDI837Document
+            {
+                IsValid = false,
+                ErrorMessage = $"Error loading file: {ex.Message}"
+            };
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+
+    private async Task ParseEdiContent()
+    {
+        try
+        {
+            isLoading = true;
+            StateHasChanged(); // Force UI update to show spinner
+        
+            // Allow UI to update before processing
+            await Task.Delay(2);
+
+            // For large files, use Task.Run to avoid freezing the UI thread
+            if (ediContent.Length > 50000) // ~50KB threshold
+            {
+                // Process in background with progress updates
+                parsedDocument = await Task.Run(() => {
+                    return parser.ParseEDI(ediContent);
+                });
+            }
+            else
+            {
+                // Small files can process directly
+                parsedDocument = parser.ParseEDI(ediContent);
+            }
+        }
+        catch (Exception ex)
+        {
+            parsedDocument = new EDI837Objects.EDI837Document
+            {
+                IsValid = false,
+                ErrorMessage = $"Error parsing file: {ex.Message}"
+            };
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged(); // Force UI refresh after parsing completes
+        }
+    }
+
+
+    private void ShowClaimDetails(EDI837Objects.Claim claim)
+    {
+        // dialog implementation placeholder
+    }
+}

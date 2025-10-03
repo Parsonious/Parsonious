@@ -1,14 +1,81 @@
-﻿@inherits LayoutComponentBase
+@using MudBlazor
+@inherits LayoutComponentBase
 
 <MudThemeProvider/>
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout>
-    <NavMenu />
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+<MudLayout Class="greek-layout">
+    <!-- App Bar -->
+    <MudAppBar Elevation="2" Class="header">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer"/>
+        <MudText Typo="Typo.h6" Class="greek-title">Parsonious</MudText>
+        <MudSpacer />
+        <MudLink Href="/" Target="_blank">
+        <MudAvatar Size="Size.Large" Class="compass">
+            <img src="favicon.png" alt="Compass" />
+        </MudAvatar>
+        </MudLink>
+    </MudAppBar>
+    
+    <!-- Navigation Drawer -->
+    <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" Class="greek-drawer">
+        <MudNavMenu Class="nav-menu">
+            <MudNavLink Href="" Icon="@Icons.Material.Filled.Home" Class="greek-nav-link">Home</MudNavLink>
+            <MudNavLink Href="projects" Icon="@Icons.Material.Filled.Explore" Class="greek-nav-link">Voyages</MudNavLink>
+            <MudNavLink Href="challenges" Icon="@Icons.Material.Filled.Star" Class="greek-nav-link">Challenges</MudNavLink>
+            <MudNavLink Href="allies" Icon="@Icons.Material.Filled.Group" Class="greek-nav-link">Allies</MudNavLink>
+            <MudNavLink Href="about" Icon="@Icons.Material.Filled.Info" Class="greek-nav-link">About</MudNavLink>
+            <MudNavLink Href="EDI837Viewer" Icon="@Icons.Material.Filled.Cloud" Class="greek-nav-link">EDI837 Viewer</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+    
+    <MudMainContent Class="main">
+        <!-- Hero Section -->
+        <MudContainer Class="hero-section">
+            <MudGrid>
+                <MudItem xs="12" md="8">
+                    <div class="hero-overlay">
+                        <MudText Typo="Typo.h3" Class="hero-title">Set Sail with Code</MudText>
+                        <MudText Typo="Typo.h6" Class="hero-sub">Navigate the digital seas like Odysseus of legend</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Warning" 
+                                   EndIcon="@Icons.Material.Filled.ArrowForward" 
+                                   Href="#projects" Class="hero-button">
+                            Begin Your Journey
+                        </MudButton>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudAvatar Size="Size.Large" Class="hero-wheel">
+                        <MudIcon Icon="@Icons.Material.Filled.DirectionsBoat" Size="Size.Large" Color="Color.Warning" />
+                    </MudAvatar>
+                </MudItem>
+            </MudGrid>
+        </MudContainer>
+        <!-- Main Content -->
+        <MudContainer Class="content">
             @Body
+        </MudContainer>
+        
+        <!-- Footer -->
+        <MudContainer Class="footer" Fluid="true">
+            <MudText Align="Align.Center">
+                © @DateTime.Now.Year - Parsonious' Coding Journey - Crafted with the wisdom of Trial and Error
+            </MudText>
+            <div class="footer-links">
+                <MudLink Href="https://github.com/Parsonious" Target="_blank" Color="Color.Inherit">
+                    <MudIcon Icon="@Icons.Custom.Brands.GitHub" />
+                </MudLink>
+                <MudLink Href="https://www.linkedin.com/in/brian-parsons-75a1a0b1/" Target="_blank" Color="Color.Inherit">
+                    <MudIcon Icon="@Icons.Custom.Brands.LinkedIn" />
+                </MudLink>
+            </div>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
+
+@code {
+    bool _drawerOpen = false;
+    void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+}
